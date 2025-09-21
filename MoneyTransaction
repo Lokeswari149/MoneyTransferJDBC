@@ -1,0 +1,101 @@
+package com.tap.jdbc1;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Scanner;
+
+public class AmountTransaction {
+	// ANSI Color Codes
+    public static final String GREEN = "\u001B[92m";
+    public static final String RED = "\u001B[91m";
+    public static final String CYAN = "\u001B[36m";
+    //JDBC
+	private static final String url = "jdbc:mysql://localhost:3306/may_batch";
+	private static final String un = "root";
+	private static final String pwd = "root";
+	private static Connection connection;
+	private static PreparedStatement statement;
+	private static final Scanner sc=new Scanner(System.in);
+	private static final String UPDATE_AMOUNT_QUERY="UPDATE `employee` set `salary`=`salary`+? where `name`=?";
+	private static final String SELECT_USER_QUERY="SELECT `salary` from `employee` where `name`=?";
+	
+	public static void main(String[] args) {
+
+		try {
+			Class.forName("com.mysql.cj.jdbc.Driver");
+			connection = DriverManager.getConnection(url, un, pwd);
+
+			transaction();
+
+
+		} catch (ClassNotFoundException e) {
+			e.printStackTrace();
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+	}
+
+	public static void transaction() throws SQLException {
+		connection.setAutoCommit(false);
+		//Transaction begins
+		
+		System.out.println(GREEN +"Starting transaction... Please enter details below.");
+		System.out.println(CYAN +"Enter Sender's name : ");
+		String sender=sc.next();
+		System.out.println(CYAN +"Enter Receiver's name : ");
+		String receiver=sc.next();
+		System.out.println(CYAN +"Enter the Amount : ");
+		int amount = sc.nextInt();
+		
+		int senderAmount = selectAmount(sender);
+	
+		if(senderAmount>=amount) {
+			processTransaction(sender, receiver, amount);
+		}
+		else {
+			System.err.println(RED +"You don't have enough balance. Your balnce is : "+ senderAmount);
+		}
+
+	}
+
+	public static void processTransaction(String sender, String receiver, int amount) throws SQLException {
+		int totalSenders = updateAmount(sender,-amount);
+		int totalReceivers = updateAmount(receiver,amount);
+		if(isConfirm(totalReceivers,totalSenders)) {
+			connection.commit();
+			System.out.println(GREEN +"Transaction successfull...");
+		}
+		else {
+			connection.rollback();
+			System.err.println(RED+ "Transaction failed!!!");
+		}
+	}
+
+	private static int selectAmount(String sender) throws SQLException {
+		statement = connection.prepareStatement(SELECT_USER_QUERY);
+		statement.setString(1, sender);
+		ResultSet result = statement.executeQuery();
+		while(result.next()) {
+			return result.getInt("salary");
+		}
+		return -1;
+	}
+
+	private static boolean isConfirm(int totalReceivers, int totalSenders) {
+		System.out.println(GREEN +"Do you want to confirm this Transaction (yes/no)");
+		String choice=sc.next();
+		return totalReceivers==1 && totalSenders==1 && choice.equalsIgnoreCase("yes");
+	}
+
+	private static int updateAmount(String user, int amount) throws SQLException {
+		statement = connection.prepareStatement(UPDATE_AMOUNT_QUERY);
+		statement.setInt(1, amount);
+		statement.setString(2, user);
+		int rowsAffected = statement.executeUpdate();
+		return rowsAffected;
+
+	}
+}
